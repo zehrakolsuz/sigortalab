@@ -1,60 +1,56 @@
-# SigortaLab — Açıklı Sigorta Hasar Portalı + DevSecOps Hattı
+# SigortaLab — Vulnerable Insurance Claims Portal + DevSecOps Pipeline
 
-> ⚠️ **Uyarı:** Bu uygulama **kasıtlı olarak açıklıdır** ve yalnızca eğitim
-> amaçlıdır. OWASP Juice Shop, DVWA ve WebGoat gibi bir "zafiyet laboratuvarıdır".
-> İnternete açık bir ortamda ya da üretimde **çalıştırmayın**. İçindeki örnek
-> şifreler ve anahtarlar gerçek değildir, yalnızca lab verisidir.
+> ⚠️ **Warning:** This app is **vulnerable on purpose** and is only for learning. Think of it like OWASP Juice Shop, DVWA or WebGoat. **Do not run it** on a public server or in production. The sample passwords and keys inside are not real, they are lab data.
 
-Küçük bir sigorta hasar portalı (Flask) üzerine kurulu bu proje, iki şeyi bir
-arada gösterir:
+SigortaLab is a small insurance claims portal written in Flask. The project shows two things together:
 
-1. Güvenli olmayan bir uygulamada **OWASP Top 10** zafiyetlerinin nasıl göründüğünü,
-2. Bu zafiyetleri yakalayan bir **DevSecOps / SSDLC hattının** (SAST + SCA + DAST + otomatik rapor) nasıl kurulduğunu.
+1. How **OWASP Top 10** vulnerabilities look in an insecure application.
+2. How a **DevSecOps / SSDLC pipeline** (SAST + SCA + DAST + automatic report) catches them.
 
-## Mimarî
+## Project structure
 
 ```
-app/              Flask uygulaması (kasıtlı açıklı), şablonlar
-tests/            Zafiyetleri kanıtlayan pytest testleri
-scripts/          Bulguları OWASP'a eşleyip tek rapora dönüştüren script
-.github/workflows DevSecOps hattı (SAST, SCA, DAST, doğrulama, rapor)
-Dockerfile        Konteyner taraması için (kasıtlı eski imaj)
+app/              Flask app (vulnerable on purpose) and templates
+tests/            pytest tests that prove each vulnerability
+scripts/          Script that maps findings to OWASP and builds one report
+.github/workflows DevSecOps pipeline (SAST, SCA, DAST, verification, report)
+Dockerfile        Used for the container scan (old base image on purpose)
 ```
 
-## DevSecOps hattı
+## DevSecOps pipeline
 
-Her `push` ve `pull_request` şu işleri paralel çalıştırır:
+Every `push` and `pull_request` runs these jobs in parallel:
 
-| Aşama | Araç | Ne yapar |
+| Stage | Tool | What it does |
 | --- | --- | --- |
-| SAST | Semgrep + Bandit | Kaynak kodu statik tarar, SARIF üretir, GitHub Security sekmesine yükler |
-| SCA | Trivy | `requirements.txt` ve Dockerfile'daki bilinen CVE'leri ve hatalı yapılandırmayı tarar |
-| DAST | OWASP ZAP | Çalışan uygulamaya baseline taraması yapar |
-| Doğrulama | pytest | Zafiyetlerin hâlâ sömürülebildiğini kanıtlar |
-| Rapor | `scripts/rapor_uret.py` | Tüm bulguları risk seviyesine göre sıralı, OWASP eşlemeli tek Markdown rapora döker |
+| SAST | Semgrep + Bandit | Scans the source code, creates SARIF and uploads it to the GitHub Security tab |
+| SCA | Trivy | Finds known CVEs in `requirements.txt` and misconfigurations in the Dockerfile |
+| DAST | OWASP ZAP | Runs a baseline scan against the running app |
+| Verification | pytest | Proves that the vulnerabilities can still be exploited |
+| Report | `scripts/rapor_uret.py` | Puts all findings into one Markdown report, sorted by risk and mapped to OWASP |
 
-## İçindeki zafiyetler
+## Vulnerabilities inside
 
-| # | Zafiyet | OWASP Top 10 (2021) | Nerede |
+| # | Vulnerability | OWASP Top 10 (2021) | Where |
 | --- | --- | --- | --- |
-| 01 | Koda gömülü JWT anahtarı | A02 Kriptografik Hatalar | `app.py` |
-| 02 | Şifrelerin düz metin saklanması | A02 Kriptografik Hatalar | `db_hazirla` |
-| 03 | Süresiz JWT (exp yok) | A07 Kimlik Doğrulama Hataları | `token_uret` |
-| 04 | JWT imza doğrulamasının kapalı olması | A07 / A08 | `aktif_kullanici` |
-| 05 | SQL enjeksiyonu (giriş formu) | A03 Enjeksiyon | `/giris` |
-| 06 | Veritabanı hatasının sızdırılması | A05 Hatalı Yapılandırma | `/giris` |
-| 07 | Güvensiz oturum çerezi (HttpOnly/Secure/SameSite yok) | A05 / A07 | `/giris` |
-| 08 | IDOR — başkasının hasar dosyası | A01 Bozuk Erişim Kontrolü | `/hasar/<id>` |
-| 09 | Kalıcı XSS (hasar açıklaması) | A03 Enjeksiyon | `/hasar/yeni` |
-| 10 | CSRF koruması yokluğu | A01 Bozuk Erişim Kontrolü | `/hasar/yeni` |
-| 11 | SSTI + yansıyan XSS (arama) | A03 Enjeksiyon | `/ara` |
-| 12 | Dizin geçişi (path traversal) | A01 Bozuk Erişim Kontrolü | `/belge` |
-| 13 | Rol kontrolünün manipüle edilebilir token'a güvenmesi | A01 | `/eksper/plaka-sorgu` |
-| 14 | OS komut enjeksiyonu (`shell=True`) | A03 Enjeksiyon | `/eksper/plaka-sorgu` |
-| 15 | Debug modu açık + tüm arayüzlerde dinleme | A05 Hatalı Yapılandırma | `app.run` |
-| 16 | Eski temel imaj, root kullanıcı | A05 / A06 | `Dockerfile` |
+| 01 | Hardcoded JWT secret | A02 Cryptographic Failures | `app.py` |
+| 02 | Passwords stored in plain text | A02 Cryptographic Failures | `db_hazirla` |
+| 03 | JWT without expiry (no `exp`) | A07 Identification and Authentication Failures | `token_uret` |
+| 04 | JWT signature check turned off | A07 / A08 | `aktif_kullanici` |
+| 05 | SQL injection (login form) | A03 Injection | `/giris` |
+| 06 | Database error shown to the user | A05 Security Misconfiguration | `/giris` |
+| 07 | Insecure session cookie (no HttpOnly/Secure/SameSite) | A05 / A07 | `/giris` |
+| 08 | IDOR, reading someone else's claim | A01 Broken Access Control | `/hasar/<id>` |
+| 09 | Stored XSS (claim description) | A03 Injection | `/hasar/yeni` |
+| 10 | No CSRF protection | A01 Broken Access Control | `/hasar/yeni` |
+| 11 | SSTI + reflected XSS (search) | A03 Injection | `/ara` |
+| 12 | Path traversal | A01 Broken Access Control | `/belge` |
+| 13 | Role check trusts a token the user can change | A01 | `/eksper/plaka-sorgu` |
+| 14 | OS command injection (`shell=True`) | A03 Injection | `/eksper/plaka-sorgu` |
+| 15 | Debug mode on and listening on all interfaces | A05 Security Misconfiguration | `app.run` |
+| 16 | Old base image, running as root | A05 / A06 | `Dockerfile` |
 
-## Yerelde çalıştırma
+## Running it locally
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -62,34 +58,40 @@ pip install -r app/requirements.txt
 cd app && python app.py        # http://127.0.0.1:5000
 ```
 
-Örnek hesaplar: `ayse / ayse123`, `mehmet / mehmet123`, `admin / Admin!2026`.
+Sample accounts: `ayse / ayse123`, `mehmet / mehmet123`, `admin / Admin!2026`.
 
-### Birkaç zafiyeti deneme
+The dependency versions in `app/requirements.txt` are old on purpose, so that the SCA step has something to find.
+
+### Trying a few vulnerabilities
 
 ```bash
-# SQL enjeksiyonu ile şifresiz giriş — kullanıcı adı:  admin' --
+# SQL injection, log in without a password. Username:  admin' --
 # SSTI:
 curl 'http://127.0.0.1:5000/ara?q={{7*7}}'      # -> "Aranan: 49"
 # Path traversal:
 curl 'http://127.0.0.1:5000/belge?dosya=../app.py'
 ```
 
-### Testler
+### Tests
 
 ```bash
 pip install -r app/requirements-dev.txt
 python -m pytest -q tests
 ```
 
-## Raporu yerelde üretme
+## Building the report locally
 
 ```bash
-# bulgu dosyalarını bir klasöre koyduktan sonra:
-python scripts/rapor_uret.py <bulgu_klasoru> --cikti guvenlik-raporu.md
+# after putting the finding files into one folder:
+python scripts/rapor_uret.py <findings_folder> --cikti security-report.md
 ```
 
-## Amaç
+## Why I built this
 
-Bu depo, güvenli yazılım geliştirme (SSDLC) ve uygulama güvenliği süreçlerini
-—tehdit yüzeyi analizi, kod inceleme, SAST/DAST/SCA entegrasyonu ve bulgu
-raporlama— uçtan uca göstermek için hazırlanmıştır.
+I wanted to show the secure software development process (SSDLC) from start to end: attack surface analysis, code review, adding SAST/DAST/SCA to CI and reporting the findings in a clear way.
+
+The app's interface and code comments are in Turkish.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
